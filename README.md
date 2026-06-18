@@ -51,10 +51,29 @@ supposed to make the unbuilt `lib/File/index.d.ts` resolve to
 
 ## Classic TypeScript resolves the same setup
 
-The identical on-disk project, opened through the TypeScript 5.9 language
-service (`ts.server.ProjectService`, i.e. the typescript-eslint / editor path),
-resolves `b/src/File/index.ts` to source with **no diagnostics**. So this is a
-typescript-go regression relative to Strada.
+```bash
+npm run tsc-check   # TypeScript compiler API, redirect enabled -> 0 errors
+```
+
+Expected output:
+
+```
+TypeScript version: 5.9.3
+b/src/File/index.ts resolved from source: true
+diagnostics: (none — resolves correctly)
+```
+
+`check-tsc.cjs` type-checks `packages/a` with the TypeScript compiler API and
+enables the **same** feature the editor and tsgolint use
+(`host.useSourceOfProjectReferenceRedirect = () => true`). Classic TypeScript
+resolves `b/src/File/index.ts` from source even though `b/lib` is not built;
+typescript-go (via `npm run repro`) does not. Same project, same redirect — so
+this is a typescript-go regression relative to Strada.
+
+> Note: plain `tsc -p packages/a/tsconfig.json` reports `TS2307` here, because
+> the source-of-project-reference redirect is a **language-service** feature and
+> is not enabled by batch `tsc`. The editor, typescript-eslint, and tsgolint all
+> enable it; `check-tsc.cjs` does the same.
 
 ## Affects both tsgo paths
 

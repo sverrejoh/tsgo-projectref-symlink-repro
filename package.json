@@ -10,6 +10,7 @@
   },
   "scripts": {
     "repro": "oxlint --type-aware -c packages/a/.oxlintrc.json --tsconfig packages/a/tsconfig.json packages/a/src",
+    "tsc-check": "node check-tsc.cjs",
     "build-dep": "tsc -b packages/b",
     "clean-dep": "rm -rf packages/b/lib packages/b/tsconfig.tsbuildinfo"
   }
