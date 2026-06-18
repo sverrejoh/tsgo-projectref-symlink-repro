@@ -1,7 +1,0 @@
-{
-  "rules": {
-    "typescript/no-unsafe-call": "error",
-    "typescript/no-unsafe-assignment": "error",
-    "typescript/no-unsafe-member-access": "error"
-  }
-}

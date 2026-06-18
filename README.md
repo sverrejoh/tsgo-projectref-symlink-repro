@@ -1,61 +1,48 @@
 # typescript-go: source-of-project-reference redirect fails for a symlinked, unbuilt project reference (directory subpath)
 
 Runnable repro for a [microsoft/typescript-go](https://github.com/microsoft/typescript-go)
-bug. `oxlint --type-aware` uses **tsgolint**, which embeds **typescript-go** for
-type information, so this exercises typescript-go's project-reference resolution.
+bug, using **tsgo directly** (its `--lsp` language server, via
+`@typescript/native-preview`). No third-party tooling.
 
 ## TL;DR
 
 ```bash
 npm install
-npm run repro     # <-- prints 2 "error typed" errors (the bug)
+npm run repro       # tsgo language server: TS2307 (the bug)
+npm run tsc-check   # classic TypeScript, redirect enabled: resolves from source, 0 errors
 ```
 
-Expected (buggy) output:
+`npm run repro` drives `tsgo --lsp` (`repro-tsgo-lsp.mjs`), opens
+`packages/a/src/index.ts`, and prints the diagnostics:
 
 ```
-packages/a/src/index.ts:6:14: error typescript(no-unsafe-assignment): Unsafe assignment of an error typed value.
-packages/a/src/index.ts:6:31: error typescript(no-unsafe-call): Unsafe call of a(n) `error` type typed value.
+tsgo 7.0.0-dev… language server — diagnostics for packages/a/src/index.ts:
+  [TS2307] Cannot find module 'b/lib/File' or its corresponding type declarations.
 ```
 
-`packages/a/src/index.ts` does nothing unsafe — `helper` is declared
-`() => number`. The errors appear only because `helper` resolved to the TS
-`error` type: typescript-go failed to redirect the project-reference import to
-the dependency's **source**.
+`packages/b` is a project reference; the import should redirect to its **source**
+(`packages/b/src/File/index.ts`) even though `packages/b/lib` is not built. tsgo
+fails to.
 
-## Why it's a resolution bug, not a real type error
+## It's a resolution bug, not a missing build
 
-Build the dependency's declaration output and the errors disappear:
+Build the dependency's declaration output and the error disappears:
 
 ```bash
 npm run build-dep   # tsc -b packages/b  -> creates packages/b/lib/**/*.d.ts
-npm run repro       # 0 errors
+npm run repro       # (none — resolved correctly)
 npm run clean-dep   # remove packages/b/lib  -> back to the failing state
 ```
 
-So the only variable is whether `packages/b/lib` exists. The redirect that is
-supposed to make the unbuilt `lib/File/index.d.ts` resolve to
-`src/File/index.ts` is not firing.
+The only variable is whether `packages/b/lib` exists. The
+source-of-project-reference redirect that should make the unbuilt
+`lib/File/index.d.ts` resolve to `src/File/index.ts` is not firing.
 
-## The setup that triggers it
-
-- `packages/b` is a project reference (`composite`, `outDir: lib`, `rootDir: src`).
-  Its `lib/` is **not built**.
-- `b` is consumed through a **symlinked** `node_modules` entry
-  (`node_modules/b -> packages/b`), as created by npm/pnpm/yarn workspaces. This
-  is the pnpm / yarn-strict / "isolated" install layout.
-- The import is a **directory subpath**: `import { helper } from "b/lib/File"`
-  where the source is `packages/b/src/File/index.ts`. A plain file subpath
-  (`src/Foo.ts`) usually resolves; the directory form is what trips it, because
-  the resolver `DirectoryExists`-probes the unbuilt subpath directory first.
-
-## Classic TypeScript resolves the same setup
+## Classic TypeScript resolves the identical project
 
 ```bash
-npm run tsc-check   # TypeScript compiler API, redirect enabled -> 0 errors
+npm run tsc-check
 ```
-
-Expected output:
 
 ```
 TypeScript version: 5.9.3
@@ -63,27 +50,25 @@ b/src/File/index.ts resolved from source: true
 diagnostics: (none — resolves correctly)
 ```
 
-`check-tsc.cjs` type-checks `packages/a` with the TypeScript compiler API and
-enables the **same** feature the editor and tsgolint use
-(`host.useSourceOfProjectReferenceRedirect = () => true`). Classic TypeScript
-resolves `b/src/File/index.ts` from source even though `b/lib` is not built;
-typescript-go (via `npm run repro`) does not. Same project, same redirect — so
-this is a typescript-go regression relative to Strada.
+`check-tsc.cjs` uses the TypeScript compiler API with the **same** feature the
+editor enables (`host.useSourceOfProjectReferenceRedirect = () => true`). Strada
+resolves from source; tsgo does not — a regression on the identical input.
 
-> Note: plain `tsc -p packages/a/tsconfig.json` reports `TS2307` here, because
-> the source-of-project-reference redirect is a **language-service** feature and
-> is not enabled by batch `tsc`. The editor, typescript-eslint, and tsgolint all
-> enable it; `check-tsc.cjs` does the same.
+(Plain batch `tsc -p` / `tsgo -p` both report `TS2307`, because the redirect is
+a language-service feature and is not enabled by batch compilation. The editor,
+typescript-eslint, and tsgolint all enable it.)
 
-## Affects both tsgo paths
+## The setup that triggers it
 
-This reproduces in **both** typescript-go entry points:
-- the batch `compiler.NewProgram` path (what tsgolint uses), and
-- the `internal/project` language-service path (the editor).
-
-The existing typescript-go `TestProjectReferencesProgram` symlink tests pass
-only because their fixtures use *file* subpaths that happen to probe the package
-root before the subpath.
+- `packages/b` is a project reference (`composite`, `outDir: lib`, `rootDir: src`).
+  Its `lib/` is **not built**.
+- `b` is consumed through a **symlinked** `node_modules` entry
+  (`node_modules/b -> packages/b`, created by npm/pnpm/yarn workspaces — the
+  pnpm / yarn-strict / "isolated" install layout).
+- The import is a **directory subpath**: `import { helper } from "b/lib/File"`
+  where the source is `packages/b/src/File/index.ts`. A plain file subpath
+  (`src/Foo.ts`) usually resolves; the directory form is what trips it, because
+  the resolver `DirectoryExists`-probes the unbuilt subpath directory first.
 
 ## Root cause (short)
 
@@ -97,14 +82,16 @@ program-wide and pre-warmed during module resolution
 (`setSymlinksFromResolution` / `guessDirectorySymlink`); tsgo's faking host uses
 a fresh per-program cache that isn't fed from resolution.
 
+This reproduces in both tsgo entry points — the `internal/project`
+language-service path (above) and the batch `compiler.NewProgram` path (so it
+also affects oxlint's `--type-aware` / tsgolint, which embeds typescript-go).
+
 ## For typescript-go maintainers
 
-`maintainer-go-test/symlinkrepro_test.go` is a self-contained Go test
-(real temp dir + real symlink, `osvfs`) that fails on `main`. See that folder's
-README.
+`maintainer-go-test/symlinkrepro_test.go` is a self-contained Go test (real temp
+dir + real symlink, `osvfs`) that fails on `main`. See that folder's README.
 
 ## Versions
 
-- `oxlint` 1.x, `oxlint-tsgolint` 0.23.0 (embeds typescript-go; also reproduces
-  on typescript-go `main`)
+- `@typescript/native-preview` 7.0.0-dev (also reproduces on typescript-go `main`)
 - compared against TypeScript `5.9.3`
