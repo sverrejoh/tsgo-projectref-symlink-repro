@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "composite": false, "noEmit": true, "strict": true,
+    "moduleResolution": "bundler", "module": "esnext", "target": "es2022",
+    "outDir": "lib", "rootDir": "src", "types": []
+  },
+  "files": ["src/index.ts"],
+  "references": [ { "path": "../b" } ]
+}
