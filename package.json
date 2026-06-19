@@ -2,6 +2,12 @@
   "name": "tsgo-projectref-symlink-repro",
   "private": true,
   "workspaces": ["packages/*"],
-  "devDependencies": { "@typescript/native-preview": "^7.0.0-dev.20260618.1" },
-  "scripts": { "test": "node check.mjs" }
+  "devDependencies": {
+    "@typescript/native-preview": "^7.0.0-dev.20260618.1",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "test": "node check.mjs",
+    "tsc": "node check-tsc.cjs"
+  }
 }
