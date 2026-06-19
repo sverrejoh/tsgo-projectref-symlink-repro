@@ -1,16 +1,7 @@
 {
   "name": "tsgo-projectref-symlink-repro",
   "private": true,
-  "version": "1.0.0",
   "workspaces": ["packages/*"],
-  "devDependencies": {
-    "@typescript/native-preview": "^7.0.0-dev.20260618.1",
-    "typescript": "^5.9.0"
-  },
-  "scripts": {
-    "repro": "node repro-tsgo-lsp.mjs",
-    "tsc-check": "node check-tsc.cjs",
-    "build-dep": "tsc -b packages/b",
-    "clean-dep": "rm -rf packages/b/lib packages/b/tsconfig.tsbuildinfo"
-  }
+  "devDependencies": { "@typescript/native-preview": "^7.0.0-dev.20260618.1" },
+  "scripts": { "test": "node check.mjs" }
 }
