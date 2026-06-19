@@ -1,10 +1,10 @@
-// Ask `tsgo --lsp` for the diagnostics of packages/a/src/index.ts and print them.
+// Ask the native TypeScript compiler (`tsc --lsp`) for the diagnostics of packages/a/src/index.ts and print them.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const uri = pathToFileURL(`${process.cwd()}/packages/a/src/index.ts`).href;
-const tsgo = spawn("./node_modules/.bin/tsgo", ["--lsp", "--stdio"]);
+const tsgo = spawn("./node_modules/.bin/tsc", ["--lsp", "--stdio"]);
 
 const send = (m) => {
   const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", ...m }));
